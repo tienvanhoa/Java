@@ -1,0 +1,20 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 90s
+          routes:
+            - id: recruitment
+              uri: ${RECRUITMENT_SERVICE_URL:http://127.0.0.1:8084}
+              predicates:
+                - Path=/**
+              filters:
+                - PreserveHostHeader
+                - RemoveRequestHeader=X-Service-Key

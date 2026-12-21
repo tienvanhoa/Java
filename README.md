@@ -2,6 +2,8 @@
 
 Ứng dụng web quản lý quy trình tuyển dụng của một doanh nghiệp: đăng tin, nhận hồ sơ, sàng lọc, lên lịch phỏng vấn, đánh giá và công bố kết quả. Nhân viên tuyển dụng có thể yêu cầu AI (Google Gemini) đọc CV dạng PDF và chấm mức độ phù hợp với tin tuyển dụng, để hỗ trợ bước sàng lọc.
 
+> **Khởi động backend theo [hướng dẫn microservices](MICROSERVICES.md)**. PDFBox và Gemini đã chuyển sang hai dịch vụ độc lập. Hướng dẫn này thay thế phần chạy backend cũ bên dưới.
+
 ## Chức năng theo vai trò
 
 | Vai trò | Chức năng chính |
@@ -21,9 +23,10 @@
 ## Kiến trúc
 
 ```
-React (Vite, :5173)  ──HTTP/JSON + JWT──►  Spring Boot (:8081)  ──JPA──►  MySQL (:3307)
+React (Vite, :5173)  ──HTTP/JSON + JWT──►  Gateway (:8081) → Recruitment (:8084)  ──JPA──►  MySQL (:3307)
                                                  │
-                                                 └──HTTPS──►  Google Gemini API
+                                                 ├──HTTP──► pdf-service (:8082) ──► PDFBox
+                                                 └──HTTP──► ai-service (:8083) ──HTTPS──► Gemini
 ```
 
 Backend chia theo lớp: `controller` (REST API) → `service` (nghiệp vụ, transaction) → `repository` (Spring Data JPA) → `model` (entity). DTO tách riêng dữ liệu vào/ra; `GlobalExceptionHandler` trả lỗi thống nhất dạng JSON.
@@ -93,7 +96,7 @@ Hibernate chạy với `ddl-auto: validate`: backend không tự tạo bảng m�
 │   ├── seed.sql                 Vai trò và tài khoản quản trị
 │   └── du-lieu-mau.sql          Dữ liệu trình diễn (sinh tự động, xem "Dữ liệu mẫu")
 ├── uploads/cv/mau/              File PDF của CV mẫu
-├── src/main/java/com/example/recruitment/
+├── services/recruitment-service/src/main/java/com/example/recruitment/
 │   ├── config/                  Security, CORS, Swagger
 │   ├── security/                Tạo và kiểm tra JWT
 │   ├── controller/              REST API /api/v1/...
@@ -102,7 +105,7 @@ Hibernate chạy với `ddl-auto: validate`: backend không tự tạo bảng m�
 │   ├── model/                   Entity
 │   ├── dto/                     Request/response
 │   └── exception/               Xử lý lỗi chung
-├── src/main/resources/application.yml
+├── services/recruitment-service/src/main/resources/application.yml
 ├── src/test/java/.../           Unit test và bộ thử nghiệm AI (thucnghiem/)
 ├── thuc-nghiem/danh-gia-ai/     Dữ liệu và kết quả thử nghiệm đánh giá CV
 └── frontend/                    React + Vite
@@ -156,7 +159,7 @@ Mở lại terminal/VS Code để nhận biến mới. Không đưa key vào mã
 Chạy tại thư mục gốc dự án (CV và ảnh đại diện được lưu vào `uploads/` theo đường dẫn tương đối):
 
 ```powershell
-mvn spring-boot:run
+.\start-dev.ps1
 ```
 
 - API: http://localhost:8081/api/v1
@@ -213,7 +216,7 @@ Thời gian tính theo ngày nạp: lịch "sắp tới" nằm trong 2 tuần sa
 ### Những lần chạy sau
 
 1. Mở Docker Desktop (container `dacn-mysql` tự khởi động; nếu không: `docker start dacn-mysql`).
-2. `mvn spring-boot:run` ở thư mục gốc.
+2. `.\start-dev.ps1` ở thư mục gốc.
 3. `npm run dev` trong `frontend`.
 
 Không chạy `docker compose down -v`: lệnh này xóa volume chứa dữ liệu.
@@ -271,3 +274,5 @@ Kết quả và báo cáo Markdown được ghi vào `thuc-nghiem/danh-gia-ai/ke
 - Đánh giá AI chạy đồng bộ trong request, chưa có hàng đợi xử lý nền.
 - Tệp tải lên lưu trên đĩa cục bộ, chưa dùng dịch vụ lưu trữ riêng.
 - Chưa gửi email thông báo lịch phỏng vấn và kết quả.
+
+
